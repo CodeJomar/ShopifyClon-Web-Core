@@ -42,7 +42,7 @@ export interface ProductoMercado {
   tienda: Pick<TiendaMercado, "nombre" | "subdominio"> & { logo_url?: string | null }
 }
 
-export type OrdenProductos = "recientes" | "precio_asc" | "precio_desc"
+export type OrdenProductos = "recientes" | "precio_asc" | "precio_desc" | "mejor_calificados"
 
 export interface FiltrosProductos {
   q?: string

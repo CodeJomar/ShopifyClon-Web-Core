@@ -19,7 +19,7 @@ export interface CategoriaVitrina {
 }
 
 /** Orden de productos permitido en el catálogo. */
-export type OrdenProductosVitrina = "recientes" | "precio_asc" | "precio_desc"
+export type OrdenProductosVitrina = "recientes" | "precio_asc" | "precio_desc" | "mejor_calificados"
 
 /** Resumen de producto para tarjetas y listado (GET /vitrina/{subdominio}/productos). CAT-011 */
 export interface ProductoResumenVitrina {
@@ -32,6 +32,8 @@ export interface ProductoResumenVitrina {
   campana?: string
   imagen_principal?: string | null
   disponible: boolean
+  calificacion_promedio?: number | null
+  cantidad_resenas?: number
 }
 
 /** Variante de un producto en el detalle. */

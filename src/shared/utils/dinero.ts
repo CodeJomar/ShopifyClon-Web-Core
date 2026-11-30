@@ -49,3 +49,50 @@ export function repartirCentimos(totalCentimos: number, partes: number): number[
   const resto = totalCentimos - base * partes
   return Array.from({ length: partes }, (_, i) => base + (i < resto ? 1 : 0))
 }
+
+/** Parsea un texto de precio positivo (hasta 2 decimales); devuelve undefined si está vacío o no es válido. */
+export function parsearPrecioPositivo(valor?: string | null): number | undefined {
+  if (!valor) return undefined
+  const limpio = valor.trim().replace(",", ".")
+  if (!/^\d+(\.\d{1,2})?$/.test(limpio)) return undefined
+  const num = Number(limpio)
+  return Number.isFinite(num) && num >= 0 ? num : undefined
+}
+
+/** Valida los campos de precio mínimo y máximo en filtros de búsqueda. Devuelve mensaje de error o null. */
+export function validarRangoPrecio(minTexto: string, maxTexto: string): string | null {
+  const minLimpio = minTexto.trim()
+  const maxLimpio = maxTexto.trim()
+  const minNum = minLimpio ? parsearPrecioPositivo(minLimpio) : undefined
+  const maxNum = maxLimpio ? parsearPrecioPositivo(maxLimpio) : undefined
+
+  if (minLimpio && minNum === undefined) {
+    return "Ingresa un precio mínimo válido (0 o mayor, hasta 2 decimales)."
+  }
+  if (maxLimpio && maxNum === undefined) {
+    return "Ingresa un precio máximo válido (0 o mayor, hasta 2 decimales)."
+  }
+  if (minNum !== undefined && maxNum !== undefined && minNum > maxNum) {
+    return "El precio mínimo no puede ser mayor que el máximo."
+  }
+  return null
+}
+
+/** Indica si un producto tiene descuento activo (por campaña o precio de comparación mayor). */
+export function tieneOferta(
+  precioFinal: Dinero | number,
+  precioLista?: Dinero | number | null,
+  porcentajeCampana?: number,
+): boolean {
+  if (porcentajeCampana && porcentajeCampana > 0) return true
+  if (precioLista === undefined || precioLista === null || precioLista === "") return false
+  const finalCentimos = typeof precioFinal === "number" ? Math.round(precioFinal * 100) : aCentimos(precioFinal)
+  const listaCentimos = typeof precioLista === "number" ? Math.round(precioLista * 100) : aCentimos(precioLista)
+  return listaCentimos > finalCentimos
+}
+
+/** Calcula un techo limpio para el deslizador de precios (mínimo 500, redondeado a múltiplos de 50). */
+export function calcularTopePrecio(maxEncontrado?: number | null): number {
+  const base = maxEncontrado && Number.isFinite(maxEncontrado) && maxEncontrado > 0 ? maxEncontrado : 500
+  return Math.max(500, Math.ceil(base / 50) * 50)
+}
