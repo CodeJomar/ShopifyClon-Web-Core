@@ -1,28 +1,27 @@
 "use client"
 
 import * as React from "react"
-import { Ban, CheckCircle2, LogOut, Plus, ShieldAlert, ShieldCheck, ShoppingBag, Store, UserCheck, Users } from "lucide-react"
+import { Ban, CheckCircle2, LogOut, ShieldAlert, ShieldCheck, ShoppingBag, Store, UserCheck, Users } from "lucide-react"
 import { Badge, type TonoInsignia } from "@/shared/components/ui/badge"
 import { Button } from "@/shared/components/ui/button"
 import { Card, CardContent } from "@/shared/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/components/ui/table"
 import { toast } from "@/shared/components/ui/toast"
+import { BarraFiltrosBusqueda, PillsFiltro, RangoFechasFiltro, SeccionFiltroModal, validarRangoFechas } from "@/shared/components/composed/barra-filtros-busqueda"
 import { BarraPaginacion } from "@/shared/components/composed/barra-paginacion"
-import { ControlSegmentado } from "@/shared/components/composed/control-segmentado"
 import { EncabezadoPagina } from "@/shared/components/composed/encabezado-pagina"
 import { EstadoError } from "@/shared/components/composed/estado-error"
 import { EstadoVacio } from "@/shared/components/composed/estado-vacio"
-import { FloatingInput } from "@/shared/components/composed/floating-input"
 import { FloatingTextarea } from "@/shared/components/composed/floating-textarea"
 import { FormPanel } from "@/shared/components/composed/form-panel"
-import { SearchInput } from "@/shared/components/composed/search-input"
 import { Skeleton } from "@/shared/components/ui/skeleton"
 import { formatearDinero } from "@/shared/utils/dinero"
 import { formatearFecha } from "@/shared/utils/fechas"
 import { peticionApi } from "@/lib/api/client"
 import { resultado } from "@/lib/api/resultado"
 import type { EventoAuditoriaDto, TiendaAdminDto, UsuarioAdminDto } from "@/dtos/administracion"
-import { reactivarTiendaAction, suspenderTiendaAction } from "../actions/plataforma.actions"
+import type { PlanPlataformaDto } from "@/dtos/plataforma"
+import { listarPlanesAction, reactivarTiendaAction, suspenderTiendaAction } from "../actions/plataforma.actions"
 import { PanelHacerAdministrador } from "./administradores-view"
 import { TarjetaRespaldos } from "../components/tarjeta-respaldos"
 import { useListaAdmin } from "../hooks/use-lista-admin"
@@ -32,17 +31,6 @@ type Tono = TonoInsignia
 
 const TAMANO = 20
 const ESTADO_SUSCRIPCION: Record<string, string> = { ACTIVA: "Activa", EN_PRUEBA: "En prueba", VENCIDA: "Vencida", CANCELADA: "Cancelada", SUSPENDIDA: "Suspendida" }
-
-/** Texto de búsqueda con espera corta para no consultar la API en cada tecla. */
-function useTextoConEspera(): [string, string, (t: string) => void] {
-  const [texto, setTexto] = React.useState("")
-  const [aplicado, setAplicado] = React.useState("")
-  React.useEffect(() => {
-    const t = setTimeout(() => setAplicado(texto.trim()), 350)
-    return () => clearTimeout(t)
-  }, [texto])
-  return [texto, aplicado, setTexto]
-}
 
 function Kpi({ icono: Icono, titulo, valor, detalle }: { icono: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>; titulo: string; valor: string; detalle?: string }) {
   return (
@@ -186,11 +174,44 @@ const textoEvento = (e: EventoAuditoriaDto) => `${textoAccion(e.accion)} · ${e.
 /* ---------- Tiendas ---------- */
 export function TiendasAdminView() {
   const [estado, setEstado] = React.useState("")
-  const [texto, q, setTexto] = useTextoConEspera()
-  const { datos, error, pagina, setPagina, recargar, cargando } = useListaAdmin<TiendaAdminDto>("/plataforma/tiendas", { q, estado })
+  const [plan, setPlan] = React.useState("")
+  const [texto, setTexto] = React.useState("")
+  const [q, setQ] = React.useState("")
+  const [modalAbierto, setModalAbierto] = React.useState(false)
+  const [borradorEstado, setBorradorEstado] = React.useState("")
+  const [borradorPlan, setBorradorPlan] = React.useState("")
+  const [planes, setPlanes] = React.useState<PlanPlataformaDto[]>([])
+
+  const { datos, error, pagina, setPagina, recargar, cargando } = useListaAdmin<TiendaAdminDto>("/plataforma/tiendas", { q, estado, plan })
   const [objetivo, setObjetivo] = React.useState<TiendaAdminDto | null>(null)
   const { permisosPlataforma } = usePanel()
   const puedeSuspender = permisosPlataforma.includes("PLATAFORMA_SUSPENDER_TIENDAS")
+
+  React.useEffect(() => {
+    let cancelado = false
+    void listarPlanesAction().then((res) => {
+      if (!cancelado && res.ok) setPlanes(res.datos)
+    })
+    return () => {
+      cancelado = true
+    }
+  }, [])
+
+  const abrirModal = (abierto: boolean) => {
+    if (abierto) {
+      setBorradorEstado(estado)
+      setBorradorPlan(plan)
+    }
+    setModalAbierto(abierto)
+  }
+
+  const cantidadFiltros = (estado ? 1 : 0) + (plan ? 1 : 0)
+  const limpiarTodo = () => {
+    setTexto("")
+    setQ("")
+    setEstado("")
+    setPlan("")
+  }
 
   const confirmar = async (motivo: string) => {
     if (!objetivo) return null
@@ -206,12 +227,60 @@ export function TiendasAdminView() {
   return (
     <div className="space-y-5">
       <EncabezadoPagina titulo="Tiendas" descripcion={datos ? `${datos.total} tiendas en la plataforma.` : "Las tiendas de la plataforma."} />
-      <Card>
-        <CardContent className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <ControlSegmentado aria-label="Estado de la tienda" valor={estado} onCambiar={setEstado} opciones={[{ valor: "", etiqueta: "Todas" }, { valor: "ACTIVA", etiqueta: "Activas" }, { valor: "INACTIVA", etiqueta: "Suspendidas" }]} />
-          <div className="lg:w-80"><SearchInput value={texto} onValueChange={setTexto} placeholder="Buscar tienda o propietario" /></div>
-        </CardContent>
-      </Card>
+      <BarraFiltrosBusqueda
+        variante="tarjeta"
+        valorTexto={texto}
+        alCambiarTexto={setTexto}
+        placeholder="Buscar tienda o propietario"
+        alBuscar={() => setQ(texto.trim())}
+        alLimpiar={limpiarTodo}
+        puedeLimpiar={Boolean(texto.trim() || q || cantidadFiltros > 0)}
+        cantidadFiltrosActivos={cantidadFiltros}
+        modalAbierto={modalAbierto}
+        alCambiarModal={abrirModal}
+        tituloModal="Filtrar tiendas"
+        descripcionModal="Filtra las tiendas por estado operativo o plan de suscripción."
+        alAplicarModal={() => {
+          setModalAbierto(false)
+          setQ(texto.trim())
+          setEstado(borradorEstado)
+          setPlan(borradorPlan)
+        }}
+        alLimpiarModal={() => {
+          setBorradorEstado("")
+          setBorradorPlan("")
+          setModalAbierto(false)
+          setEstado("")
+          setPlan("")
+          setQ(texto.trim())
+        }}
+      >
+        <SeccionFiltroModal titulo="Estado de la tienda">
+          <PillsFiltro
+            ariaLabel="Estado de la tienda"
+            valor={borradorEstado}
+            alCambiar={setBorradorEstado}
+            opciones={[
+              { valor: "", etiqueta: "Todas" },
+              { valor: "ACTIVA", etiqueta: "Activas" },
+              { valor: "INACTIVA", etiqueta: "Suspendidas" },
+            ]}
+          />
+        </SeccionFiltroModal>
+        {planes.length > 0 && (
+          <SeccionFiltroModal titulo="Plan de suscripción">
+            <PillsFiltro
+              ariaLabel="Plan de suscripción"
+              valor={borradorPlan}
+              alCambiar={setBorradorPlan}
+              opciones={[
+                { valor: "", etiqueta: "Todos" },
+                ...planes.map((p) => ({ valor: p.codigo, etiqueta: p.nombre, detalle: p.codigo })),
+              ]}
+            />
+          </SeccionFiltroModal>
+        )}
+      </BarraFiltrosBusqueda>
       {error ? (
         <EstadoError mensaje={error.message} onReintentar={recargar} />
       ) : cargando ? (
@@ -288,13 +357,29 @@ const perfilDe = (u: UsuarioAdminDto): { texto: string; tono: Tono } =>
 
 export function UsuariosAdminView() {
   const [estado, setEstado] = React.useState("")
-  const [texto, q, setTexto] = useTextoConEspera()
+  const [texto, setTexto] = React.useState("")
+  const [q, setQ] = React.useState("")
+  const [modalAbierto, setModalAbierto] = React.useState(false)
+  const [borradorEstado, setBorradorEstado] = React.useState("")
+
   const { datos, error, pagina, setPagina, recargar, cargando } = useListaAdmin<UsuarioAdminDto>("/plataforma/usuarios", { q, estado })
   const [accion, setAccion] = React.useState<AccionUsuario | null>(null)
   const { permisosPlataforma } = usePanel()
   const puedeSeguridad = permisosPlataforma.includes("PLATAFORMA_SEGURIDAD")
   const puedeAdministradores = permisosPlataforma.includes("PLATAFORMA_ADMINISTRADORES")
   const [haciendoAdmin, setHaciendoAdmin] = React.useState<UsuarioAdminDto | null>(null)
+
+  const abrirModal = (abierto: boolean) => {
+    if (abierto) setBorradorEstado(estado)
+    setModalAbierto(abierto)
+  }
+
+  const cantidadFiltros = estado ? 1 : 0
+  const limpiarTodo = () => {
+    setTexto("")
+    setQ("")
+    setEstado("")
+  }
 
   const ejecutar = async (motivo?: string) => {
     if (!accion) return null
@@ -311,12 +396,45 @@ export function UsuariosAdminView() {
   return (
     <div className="space-y-5">
       <EncabezadoPagina titulo="Usuarios" descripcion={datos ? `${datos.total} personas con cuenta. Todas pueden comprar; algunas además tienen tienda.` : "Las personas con cuenta."} />
-      <Card>
-        <CardContent className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <ControlSegmentado aria-label="Estado de la cuenta" valor={estado} onCambiar={setEstado} opciones={[{ valor: "", etiqueta: "Todos" }, { valor: "ACTIVO", etiqueta: "Activos" }, { valor: "BLOQUEADO", etiqueta: "Bloqueados" }, { valor: "INACTIVO", etiqueta: "Sin activar" }]} />
-          <div className="lg:w-80"><SearchInput value={texto} onValueChange={setTexto} placeholder="Buscar por nombre o correo" /></div>
-        </CardContent>
-      </Card>
+      <BarraFiltrosBusqueda
+        variante="tarjeta"
+        valorTexto={texto}
+        alCambiarTexto={setTexto}
+        placeholder="Buscar por nombre o correo"
+        alBuscar={() => setQ(texto.trim())}
+        alLimpiar={limpiarTodo}
+        puedeLimpiar={Boolean(texto.trim() || q || cantidadFiltros > 0)}
+        cantidadFiltrosActivos={cantidadFiltros}
+        modalAbierto={modalAbierto}
+        alCambiarModal={abrirModal}
+        tituloModal="Filtrar usuarios"
+        descripcionModal="Filtra las cuentas registradas según su estado de acceso."
+        alAplicarModal={() => {
+          setModalAbierto(false)
+          setQ(texto.trim())
+          setEstado(borradorEstado)
+        }}
+        alLimpiarModal={() => {
+          setBorradorEstado("")
+          setModalAbierto(false)
+          setEstado("")
+          setQ(texto.trim())
+        }}
+      >
+        <SeccionFiltroModal titulo="Estado de la cuenta">
+          <PillsFiltro
+            ariaLabel="Estado de la cuenta"
+            valor={borradorEstado}
+            alCambiar={setBorradorEstado}
+            opciones={[
+              { valor: "", etiqueta: "Todos" },
+              { valor: "ACTIVO", etiqueta: "Activos" },
+              { valor: "BLOQUEADO", etiqueta: "Bloqueados" },
+              { valor: "INACTIVO", etiqueta: "Sin activar" },
+            ]}
+          />
+        </SeccionFiltroModal>
+      </BarraFiltrosBusqueda>
       {error ? (
         <EstadoError mensaje={error.message} onReintentar={recargar} />
       ) : cargando ? (
@@ -438,21 +556,113 @@ const TONO_CATEGORIA: Record<string, Tono> = { SEGURIDAD: "naranja", NEGOCIO: "i
 
 export function AuditoriaAdminView() {
   const [categoria, setCategoria] = React.useState("")
-  const { datos, error, pagina, setPagina, recargar, cargando } = useListaAdmin<EventoAuditoriaDto>("/plataforma/auditoria", { categoria })
+  const [desde, setDesde] = React.useState("")
+  const [hasta, setHasta] = React.useState("")
+  const [texto, setTexto] = React.useState("")
+  const [filtroTexto, setFiltroTexto] = React.useState("")
+  const [modalAbierto, setModalAbierto] = React.useState(false)
+  const [borradorCategoria, setBorradorCategoria] = React.useState("")
+  const [borradorDesde, setBorradorDesde] = React.useState("")
+  const [borradorHasta, setBorradorHasta] = React.useState("")
+
+  const { datos, error, pagina, setPagina, recargar, cargando } = useListaAdmin<EventoAuditoriaDto>("/plataforma/auditoria", { categoria, desde, hasta })
+
+  const abrirModal = (abierto: boolean) => {
+    if (abierto) {
+      setBorradorCategoria(categoria)
+      setBorradorDesde(desde)
+      setBorradorHasta(hasta)
+    }
+    setModalAbierto(abierto)
+  }
+
+  const errorFechas = validarRangoFechas(borradorDesde, borradorHasta)
+  const cantidadFiltros = (categoria ? 1 : 0) + (desde || hasta ? 1 : 0)
+
+  const limpiarTodo = () => {
+    setTexto("")
+    setFiltroTexto("")
+    setCategoria("")
+    setDesde("")
+    setHasta("")
+  }
+
+  const termino = filtroTexto.toLowerCase()
+  const eventosFiltrados = React.useMemo(() => {
+    const lista = datos?.datos ?? []
+    if (!termino) return lista
+    return lista.filter((e) => {
+      const cuerpo = `${textoAccion(e.accion)} ${e.entidad} ${resumenDetalle(e)}`.toLowerCase()
+      return cuerpo.includes(termino)
+    })
+  }, [datos, termino])
+
   return (
     <div className="space-y-5">
       <EncabezadoPagina titulo="Auditoría" descripcion="Quién hizo qué y cuándo. Solo lectura." />
-      <Card>
-        <CardContent>
-          <ControlSegmentado aria-label="Categoría" valor={categoria} onCambiar={setCategoria} opciones={[{ valor: "", etiqueta: "Todo" }, { valor: "SEGURIDAD", etiqueta: "Seguridad" }, { valor: "NEGOCIO", etiqueta: "Negocio" }]} />
-        </CardContent>
-      </Card>
+      <BarraFiltrosBusqueda
+        variante="tarjeta"
+        valorTexto={texto}
+        alCambiarTexto={setTexto}
+        placeholder="Buscar acción, entidad o detalle"
+        alBuscar={() => setFiltroTexto(texto.trim())}
+        alLimpiar={limpiarTodo}
+        puedeLimpiar={Boolean(texto.trim() || filtroTexto || cantidadFiltros > 0)}
+        cantidadFiltrosActivos={cantidadFiltros}
+        modalAbierto={modalAbierto}
+        alCambiarModal={abrirModal}
+        tituloModal="Filtrar auditoría"
+        descripcionModal="Filtra el registro por categoría o rango de fechas."
+        deshabilitarAplicarModal={Boolean(errorFechas)}
+        alAplicarModal={() => {
+          if (errorFechas) return
+          setModalAbierto(false)
+          setFiltroTexto(texto.trim())
+          setCategoria(borradorCategoria)
+          setDesde(borradorDesde)
+          setHasta(borradorHasta)
+        }}
+        alLimpiarModal={() => {
+          setBorradorCategoria("")
+          setBorradorDesde("")
+          setBorradorHasta("")
+          setModalAbierto(false)
+          setCategoria("")
+          setDesde("")
+          setHasta("")
+          setFiltroTexto(texto.trim())
+        }}
+      >
+        <SeccionFiltroModal titulo="Categoría">
+          <PillsFiltro
+            ariaLabel="Categoría"
+            valor={borradorCategoria}
+            alCambiar={setBorradorCategoria}
+            opciones={[
+              { valor: "", etiqueta: "Todo" },
+              { valor: "SEGURIDAD", etiqueta: "Seguridad" },
+              { valor: "NEGOCIO", etiqueta: "Negocio" },
+            ]}
+          />
+        </SeccionFiltroModal>
+        <SeccionFiltroModal titulo="Rango de fechas">
+          <RangoFechasFiltro
+            desde={borradorDesde}
+            hasta={borradorHasta}
+            alCambiar={(d, h) => {
+              setBorradorDesde(d)
+              setBorradorHasta(h)
+            }}
+            error={errorFechas}
+          />
+        </SeccionFiltroModal>
+      </BarraFiltrosBusqueda>
       {error ? (
         <EstadoError mensaje={error.message} onReintentar={recargar} />
       ) : cargando ? (
         <CargandoTabla />
-      ) : datos && datos.datos.length === 0 ? (
-        <Card><CardContent><EstadoVacio icono={ShieldCheck} titulo="Sin eventos todavía" descripcion="Aquí aparecerán los cambios y los eventos de seguridad." /></CardContent></Card>
+      ) : datos && eventosFiltrados.length === 0 ? (
+        <Card><CardContent><EstadoVacio icono={ShieldCheck} titulo={filtroTexto || cantidadFiltros > 0 ? "Sin eventos con ese filtro" : "Sin eventos todavía"} descripcion={filtroTexto || cantidadFiltros > 0 ? "Prueba con otra búsqueda o quita los filtros." : "Aquí aparecerán los cambios y los eventos de seguridad."} /></CardContent></Card>
       ) : (
         datos && (
           <Card className="py-0">
@@ -468,7 +678,7 @@ export function AuditoriaAdminView() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {datos.datos.map((e) => (
+                  {eventosFiltrados.map((e) => (
                     <TableRow key={e.id}>
                       <TableCell className="whitespace-nowrap pl-6 text-[12.5px] text-muted-foreground">{formatearFecha(e.fecha)}</TableCell>
                       <TableCell><Badge variant="estado" tono={TONO_CATEGORIA[e.categoria] ?? "neutro"}>{e.categoria.toLowerCase()}</Badge></TableCell>

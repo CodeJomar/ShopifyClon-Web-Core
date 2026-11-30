@@ -117,6 +117,8 @@ export function PanelShell({ children, exigirTienda = true }: { children: React.
       items={items}
       isCollapsed={isCollapsed && !isMobile}
       nombreMarca={esRutaPlataforma ? "Administración" : esRutaPropietario ? "Mis tiendas" : (tienda?.nombre ?? "OTemu")}
+      subtituloMarca={esRutaPlataforma ? "OTemu • Sistema" : undefined}
+      hrefMarca={esRutaPlataforma ? "/plataforma" : undefined}
       tieneTienda={!esRutaPlataforma && Boolean(tienda)}
     />
   )

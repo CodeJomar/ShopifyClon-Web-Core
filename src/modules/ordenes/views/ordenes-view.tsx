@@ -3,22 +3,18 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ChevronDown, ReceiptText, SlidersHorizontal, X } from "lucide-react"
+import { ReceiptText } from "lucide-react"
 import { Badge } from "@/shared/components/ui/badge"
-import { Button } from "@/shared/components/ui/button"
 import { Card, CardContent } from "@/shared/components/ui/card"
 import { Alert, AlertDescription, AlertTitle } from "@/shared/components/ui/alert"
 import { Skeleton } from "@/shared/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/components/ui/table"
 import { EstadoVacio } from "@/shared/components/composed/estado-vacio"
+import { BarraFiltrosBusqueda, PillsFiltro, RangoFechasFiltro, SeccionFiltroModal, validarRangoFechas } from "@/shared/components/composed/barra-filtros-busqueda"
 import { BarraPaginacion } from "@/shared/components/composed/barra-paginacion"
 import { EncabezadoPagina } from "@/shared/components/composed/encabezado-pagina"
-import { ControlSegmentado } from "@/shared/components/composed/control-segmentado"
-import { FloatingInput } from "@/shared/components/composed/floating-input"
-import { SearchInput } from "@/shared/components/composed/search-input"
 import { formatearDinero } from "@/shared/utils/dinero"
 import { formatearFecha } from "@/shared/utils/fechas"
-import { cn } from "@/shared/utils/cn"
 import { usePanel } from "@/modules/panel/hooks/use-panel"
 import { useEstadoEnVivo, useEventosOrdenes } from "@/modules/panel/context/tiempo-real"
 import { IndicadorEnVivo } from "@/shared/components/composed/indicador-en-vivo"
@@ -50,7 +46,12 @@ export function OrdenesView() {
   const [pagina, setPagina] = React.useState(0)
   const [filtros, setFiltros] = React.useState<FiltrosOrdenes>({})
   const [texto, setTexto] = React.useState("")
-  const [masFiltros, setMasFiltros] = React.useState(false)
+  const [modalAbierto, setModalAbierto] = React.useState(false)
+  const [borradorEstado, setBorradorEstado] = React.useState("")
+  const [borradorPago, setBorradorPago] = React.useState("")
+  const [borradorPreparacion, setBorradorPreparacion] = React.useState("")
+  const [borradorDesde, setBorradorDesde] = React.useState("")
+  const [borradorHasta, setBorradorHasta] = React.useState("")
   const [datos, setDatos] = React.useState<Paginado<OrdenLista> | null>(null)
   const [error, setError] = React.useState<ErrorApi | null>(null)
   const filtrosClave = JSON.stringify(filtros)
@@ -58,15 +59,6 @@ export function OrdenesView() {
   const [version, setVersion] = React.useState(0)
   useEventosOrdenes(() => setVersion((v) => v + 1))
   const estadoEnVivo = useEstadoEnVivo()
-
-  // La búsqueda espera a que termines de escribir para no pedir datos con cada tecla
-  React.useEffect(() => {
-    const t = setTimeout(() => {
-      setPagina(0)
-      setFiltros((f) => (f.texto === (texto || undefined) ? f : { ...f, texto: texto || undefined }))
-    }, 350)
-    return () => clearTimeout(t)
-  }, [texto])
 
   React.useEffect(() => {
     if (!puedeVer) return
@@ -87,12 +79,26 @@ export function OrdenesView() {
     return <EstadoVacio titulo="No tienes acceso a las órdenes" descripcion="Pide a quien administra la tienda que te dé permiso." />
   }
 
-  const actualizar = (cambio: Partial<FiltrosOrdenes>) => {
-    setPagina(0)
-    setFiltros((f) => ({ ...f, ...cambio }))
+  const errorFechas = validarRangoFechas(borradorDesde, borradorHasta)
+  const cantidadFiltros = [
+    filtros.estado,
+    filtros.estado_pago,
+    filtros.estado_preparacion,
+    filtros.desde || filtros.hasta,
+  ].filter(Boolean).length
+  const hayFiltros = Boolean(texto.trim() || filtros.texto || cantidadFiltros > 0)
+
+  const abrirModal = (abierto: boolean) => {
+    if (abierto) {
+      setBorradorEstado(filtros.estado ?? "")
+      setBorradorPago(filtros.estado_pago ?? "")
+      setBorradorPreparacion(filtros.estado_preparacion ?? "")
+      setBorradorDesde(filtros.desde ?? "")
+      setBorradorHasta(filtros.hasta ?? "")
+    }
+    setModalAbierto(abierto)
   }
-  const avanzados = [filtros.estado_pago, filtros.estado_preparacion, filtros.desde, filtros.hasta].filter(Boolean).length
-  const hayFiltros = Boolean(filtros.texto || filtros.estado || avanzados)
+
   const limpiar = () => {
     setTexto("")
     setPagina(0)
@@ -116,39 +122,83 @@ export function OrdenesView() {
         </Alert>
       )}
 
-      <Card>
-        <CardContent className="space-y-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <ControlSegmentado aria-label="Estado de la orden" opciones={ESTADOS} valor={filtros.estado ?? TODOS} onCambiar={(v) => actualizar({ estado: v || undefined })} />
-            <div className="flex flex-1 items-center gap-2 lg:max-w-xl">
-              <div className="min-w-0 flex-1">
-                <SearchInput value={texto} onValueChange={setTexto} placeholder="Buscar por número, nombre o correo" />
-              </div>
-              <Button variant={avanzados ? "soft" : "neutral"} className="h-11 shrink-0" aria-expanded={masFiltros} onClick={() => setMasFiltros((v) => !v)} leftIcon={<SlidersHorizontal aria-hidden="true" />} rightIcon={<ChevronDown aria-hidden="true" className={cn("transition-transform", masFiltros && "rotate-180")} />}>
-                Filtros{avanzados ? ` (${avanzados})` : ""}
-              </Button>
-            </div>
-          </div>
-
-          {masFiltros && (
-            <div className="grid gap-4 border-t border-border/60 pt-4 sm:grid-cols-2 lg:grid-cols-4">
-              <CampoSelect etiqueta="Pago" valor={filtros.estado_pago ?? TODOS} onCambiar={(v) => actualizar({ estado_pago: v || undefined })} opciones={PAGOS} />
-              <CampoSelect etiqueta="Preparación" valor={filtros.estado_preparacion ?? TODOS} onCambiar={(v) => actualizar({ estado_preparacion: v || undefined })} opciones={PREPARACIONES} />
-              <CampoFecha etiqueta="Desde" valor={filtros.desde} onCambiar={(v) => actualizar({ desde: v })} />
-              <CampoFecha etiqueta="Hasta" valor={filtros.hasta} onCambiar={(v) => actualizar({ hasta: v })} />
-            </div>
-          )}
-
-          {hayFiltros && (
-            <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-3">
-              <p className="text-[12.5px] text-muted-foreground">Estás viendo una lista filtrada.</p>
-              <Button variant="ghost" size="sm" onClick={limpiar} leftIcon={<X aria-hidden="true" />}>
-                Limpiar filtros
-              </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <BarraFiltrosBusqueda
+        variante="tarjeta"
+        valorTexto={texto}
+        alCambiarTexto={setTexto}
+        placeholder="Buscar por número, nombre o correo"
+        alBuscar={() => {
+          setPagina(0)
+          setFiltros((f) => ({ ...f, texto: texto.trim() || undefined }))
+        }}
+        alLimpiar={limpiar}
+        puedeLimpiar={hayFiltros}
+        cantidadFiltrosActivos={cantidadFiltros}
+        modalAbierto={modalAbierto}
+        alCambiarModal={abrirModal}
+        tituloModal="Filtrar órdenes"
+        descripcionModal="Filtra las órdenes por estado general, pago, preparación o fechas."
+        deshabilitarAplicarModal={Boolean(errorFechas)}
+        alAplicarModal={() => {
+          if (errorFechas) return
+          setModalAbierto(false)
+          setPagina(0)
+          setFiltros({
+            texto: texto.trim() || undefined,
+            estado: borradorEstado || undefined,
+            estado_pago: borradorPago || undefined,
+            estado_preparacion: borradorPreparacion || undefined,
+            desde: borradorDesde || undefined,
+            hasta: borradorHasta || undefined,
+          })
+        }}
+        alLimpiarModal={() => {
+          setBorradorEstado("")
+          setBorradorPago("")
+          setBorradorPreparacion("")
+          setBorradorDesde("")
+          setBorradorHasta("")
+          setModalAbierto(false)
+          setPagina(0)
+          setFiltros({ texto: texto.trim() || undefined })
+        }}
+      >
+        <SeccionFiltroModal titulo="Estado de la orden">
+          <PillsFiltro
+            ariaLabel="Estado de la orden"
+            opciones={ESTADOS}
+            valor={borradorEstado}
+            alCambiar={setBorradorEstado}
+          />
+        </SeccionFiltroModal>
+        <SeccionFiltroModal titulo="Pago">
+          <PillsFiltro
+            ariaLabel="Estado del pago"
+            opciones={PAGOS.map(([valor, etiqueta]) => ({ valor, etiqueta }))}
+            valor={borradorPago}
+            alCambiar={setBorradorPago}
+          />
+        </SeccionFiltroModal>
+        <SeccionFiltroModal titulo="Preparación">
+          <PillsFiltro
+            ariaLabel="Estado de preparación"
+            opciones={PREPARACIONES.map(([valor, etiqueta]) => ({ valor, etiqueta }))}
+            valor={borradorPreparacion}
+            alCambiar={setBorradorPreparacion}
+          />
+        </SeccionFiltroModal>
+        <SeccionFiltroModal titulo="Rango de fechas">
+          <RangoFechasFiltro
+            desde={borradorDesde}
+            hasta={borradorHasta}
+            alCambiar={(d, h) => {
+              setBorradorDesde(d)
+              setBorradorHasta(h)
+            }}
+            error={errorFechas}
+          />
+        </SeccionFiltroModal>
+      </BarraFiltrosBusqueda>
 
       {cargando && (
         <div className="space-y-2" aria-busy="true" aria-label="Cargando órdenes">
@@ -246,23 +296,4 @@ export function OrdenesView() {
       )}
     </div>
   )
-}
-
-function CampoSelect({ etiqueta, valor, opciones, onCambiar }: { etiqueta: string; valor: string; opciones: [string, string][]; onCambiar: (valor: string) => void }) {
-  return (
-    <label className="block space-y-1.5 text-[12px]">
-      <span className="font-bold text-muted-foreground">{etiqueta}</span>
-      <select className="h-11 w-full cursor-pointer rounded-xl border-[1.8px] border-input bg-secondary px-3 text-[13px] font-medium text-foreground outline-none hover:border-border-hover focus-visible:border-primary focus-visible:ring-[3.5px] focus-visible:ring-primary/18" value={valor} onChange={(e) => onCambiar(e.target.value)}>
-        {opciones.map(([v, t]) => (
-          <option key={v || "todos"} value={v}>
-            {t}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-}
-
-function CampoFecha({ etiqueta, valor, onCambiar }: { etiqueta: string; valor?: string; onCambiar: (valor: string | undefined) => void }) {
-  return <FloatingInput label={etiqueta} type="date" value={valor ?? ""} onChange={(e) => onCambiar(e.target.value || undefined)} />
 }

@@ -19,14 +19,27 @@ interface AppSidebarProps {
   className?: string
   /** Nombre de la tienda activa; sin tienda, "OTemu". */
   nombreMarca?: string
+  /** Subtítulo opcional bajo la marca (ej. "OTemu • Sistema"). */
+  subtituloMarca?: string
+  /** Enlace del logotipo/título en la cabecera del sidebar. */
+  hrefMarca?: string
   /** Con tienda activa la marca lleva al panel y debajo del nombre va "OTemu"; cambiar de tienda está en el menú del usuario. */
   tieneTienda?: boolean
 }
 
-export function AppSidebar({ items, isCollapsed = false, className, nombreMarca = "OTemu", tieneTienda = false }: AppSidebarProps) {
+export function AppSidebar({
+  items,
+  isCollapsed = false,
+  className,
+  nombreMarca = "OTemu",
+  subtituloMarca,
+  hrefMarca,
+  tieneTienda = false,
+}: AppSidebarProps) {
   const pathname = usePathname()
   // Sin tienda activa /panel redirige a elegir tienda: la marca lleva a la cuenta para no rebotar.
-  const homeHref = tieneTienda ? HOME_HREF : PERFIL_HREF
+  const homeHref = hrefMarca ?? (tieneTienda ? HOME_HREF : PERFIL_HREF)
+  const subtitulo = subtituloMarca ?? (tieneTienda ? "OTemu • Tienda en línea" : undefined)
 
   return (
     <div
@@ -65,7 +78,7 @@ export function AppSidebar({ items, isCollapsed = false, className, nombreMarca 
                 <Link href={homeHref} className="truncate rounded-md text-base font-extrabold leading-tight text-foreground outline-none hover:text-brand-text focus-visible:ring-[3px] focus-visible:ring-ring/25">
                   {nombreMarca}
                 </Link>
-                {tieneTienda && <span className="truncate text-xs font-medium text-muted-foreground">OTemu • Tienda en línea</span>}
+                {subtitulo && <span className="truncate text-xs font-medium text-muted-foreground">{subtitulo}</span>}
               </div>
             </div>
           )}

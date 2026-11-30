@@ -6,13 +6,12 @@ import { Button } from "@/shared/components/ui/button"
 import { Card, CardContent } from "@/shared/components/ui/card"
 import { Alert, AlertDescription, AlertTitle } from "@/shared/components/ui/alert"
 import { EstadoVacio } from "@/shared/components/composed/estado-vacio"
+import { BarraFiltrosBusqueda, PillsFiltro, SeccionFiltroModal } from "@/shared/components/composed/barra-filtros-busqueda"
 import { BarraPaginacion } from "@/shared/components/composed/barra-paginacion"
 import { FormPanel } from "@/shared/components/composed/form-panel"
 import { EncabezadoPagina } from "@/shared/components/composed/encabezado-pagina"
-import { ControlSegmentado } from "@/shared/components/composed/control-segmentado"
-import { SearchInput } from "@/shared/components/composed/search-input"
 import { Skeleton } from "@/shared/components/ui/skeleton"
-import { Copy, Pencil, Plus, Ticket, Trash2, X } from "lucide-react"
+import { Copy, Pencil, Plus, Ticket, Trash2 } from "lucide-react"
 import { useConfirm } from "@/shared/providers/confirm-provider"
 import { toast } from "@/shared/components/ui/toast"
 import { formatearDinero } from "@/shared/utils/dinero"
@@ -38,19 +37,13 @@ export function CuponesView() {
   const [texto, setTexto] = React.useState("")
   const [textoAplicado, setTextoAplicado] = React.useState("")
   const [estado, setEstado] = React.useState<string>(FILTRO_TODOS)
+  const [modalAbierto, setModalAbierto] = React.useState(false)
+  const [borradorEstado, setBorradorEstado] = React.useState<string>(FILTRO_TODOS)
   const [datos, setDatos] = React.useState<Paginado<CuponDto> | null>(null)
   const [error, setError] = React.useState<ErrorApi | null>(null)
   const [panel, setPanel] = React.useState<{ abierto: boolean; editando?: CuponDto }>({ abierto: false })
 
   const activoFiltro = estado === FILTRO_TODOS ? undefined : estado === "activos"
-  // La búsqueda espera a que termines de escribir
-  React.useEffect(() => {
-    const t = setTimeout(() => {
-      setPagina(0)
-      setTextoAplicado(texto)
-    }, 350)
-    return () => clearTimeout(t)
-  }, [texto])
 
   const filtros: FiltrosCupones = {
     texto: textoAplicado.trim() || undefined,
@@ -102,12 +95,17 @@ export function CuponesView() {
 
   const [ahora] = React.useState(() => Date.now())
   const lista = datos?.datos ?? []
-  const hayFiltros = texto.trim() !== "" || estado !== FILTRO_TODOS
+  const cantidadFiltros = estado !== FILTRO_TODOS ? 1 : 0
+  const hayFiltros = texto.trim() !== "" || textoAplicado.trim() !== "" || cantidadFiltros > 0
   const limpiar = () => {
     setTexto("")
     setTextoAplicado("")
     setEstado(FILTRO_TODOS)
     setPagina(0)
+  }
+  const abrirModal = (abierto: boolean) => {
+    if (abierto) setBorradorEstado(estado)
+    setModalAbierto(abierto)
   }
 
   const copiarCodigo = async (codigo: string) => {
@@ -156,27 +154,49 @@ export function CuponesView() {
         }
       />
 
-      <Card>
-        <CardContent className="space-y-3">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <ControlSegmentado
-              aria-label="Estado del cupón"
-              valor={estado}
-              onCambiar={(v) => { setPagina(0); setEstado(v) }}
-              opciones={[{ valor: FILTRO_TODOS, etiqueta: "Todos" }, { valor: "activos", etiqueta: "Activos" }, { valor: "inactivos", etiqueta: "Inactivos" }]}
-            />
-            <div className="w-full lg:max-w-sm">
-              <SearchInput value={texto} onValueChange={setTexto} placeholder="Buscar por código" />
-            </div>
-          </div>
-          {hayFiltros && (
-            <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-3">
-              <p className="text-[12.5px] text-muted-foreground">Estás viendo una lista filtrada.</p>
-              <Button variant="ghost" size="sm" onClick={limpiar} leftIcon={<X aria-hidden="true" />}>Limpiar filtros</Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <BarraFiltrosBusqueda
+        variante="tarjeta"
+        valorTexto={texto}
+        alCambiarTexto={setTexto}
+        placeholder="Buscar por código"
+        alBuscar={() => {
+          setPagina(0)
+          setTextoAplicado(texto.trim())
+        }}
+        alLimpiar={limpiar}
+        puedeLimpiar={hayFiltros}
+        cantidadFiltrosActivos={cantidadFiltros}
+        modalAbierto={modalAbierto}
+        alCambiarModal={abrirModal}
+        tituloModal="Filtrar cupones"
+        descripcionModal="Filtra los cupones de tu tienda según su estado."
+        alAplicarModal={() => {
+          setModalAbierto(false)
+          setPagina(0)
+          setTextoAplicado(texto.trim())
+          setEstado(borradorEstado)
+        }}
+        alLimpiarModal={() => {
+          setBorradorEstado(FILTRO_TODOS)
+          setModalAbierto(false)
+          setPagina(0)
+          setEstado(FILTRO_TODOS)
+          setTextoAplicado(texto.trim())
+        }}
+      >
+        <SeccionFiltroModal titulo="Estado del cupón">
+          <PillsFiltro
+            ariaLabel="Estado del cupón"
+            valor={borradorEstado}
+            alCambiar={setBorradorEstado}
+            opciones={[
+              { valor: FILTRO_TODOS, etiqueta: "Todos" },
+              { valor: "activos", etiqueta: "Activos" },
+              { valor: "inactivos", etiqueta: "Inactivos" },
+            ]}
+          />
+        </SeccionFiltroModal>
+      </BarraFiltrosBusqueda>
 
       {error && (
         <Alert variant="destructive">

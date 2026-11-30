@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/shared/components/ui/dialog"
 import { Input } from "@/shared/components/ui/input"
+import { FloatingInput } from "@/shared/components/composed/floating-input"
 import { Slider } from "@/shared/components/ui/slider"
 import { cn } from "@/shared/utils/cn"
 import { formatearDinero, parsearPrecioPositivo } from "@/shared/utils/dinero"
@@ -410,6 +411,53 @@ export function RangoPrecioFiltro({
             className="h-9 text-xs"
           />
         </label>
+      </div>
+      {error && (
+        <p role="alert" className="text-xs font-semibold text-destructive-text">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** Valida que `desde` no sea posterior a `hasta`. */
+export function validarRangoFechas(desde: string, hasta: string): string | null {
+  if (desde && hasta && desde > hasta) {
+    return "La fecha «Desde» no puede ser posterior a «Hasta»."
+  }
+  return null
+}
+
+/** Selector de rango de fechas (Desde / Hasta) para modales de filtros administrativos. */
+export function RangoFechasFiltro({
+  desde,
+  hasta,
+  alCambiar,
+  error,
+}: {
+  desde: string
+  hasta: string
+  alCambiar: (desde: string, hasta: string) => void
+  error?: string | null
+}) {
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <FloatingInput
+          label="Desde"
+          type="date"
+          value={desde}
+          state={error ? "error" : "default"}
+          onChange={(e) => alCambiar(e.target.value, hasta)}
+        />
+        <FloatingInput
+          label="Hasta"
+          type="date"
+          value={hasta}
+          state={error ? "error" : "default"}
+          onChange={(e) => alCambiar(desde, e.target.value)}
+        />
       </div>
       {error && (
         <p role="alert" className="text-xs font-semibold text-destructive-text">

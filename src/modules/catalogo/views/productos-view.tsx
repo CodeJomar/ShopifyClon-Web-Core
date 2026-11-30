@@ -9,15 +9,14 @@ import { buttonVariants } from "@/shared/components/ui/button"
 import { Card, CardContent } from "@/shared/components/ui/card"
 import { Alert, AlertDescription, AlertTitle } from "@/shared/components/ui/alert"
 import { EstadoVacio } from "@/shared/components/composed/estado-vacio"
+import { BarraFiltrosBusqueda, PillsFiltro, SeccionFiltroModal } from "@/shared/components/composed/barra-filtros-busqueda"
 import { BarraPaginacion } from "@/shared/components/composed/barra-paginacion"
 import { EncabezadoPagina } from "@/shared/components/composed/encabezado-pagina"
 import { ControlSegmentado } from "@/shared/components/composed/control-segmentado"
-import { SearchInput } from "@/shared/components/composed/search-input"
 import { Skeleton } from "@/shared/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/components/ui/table"
 import { useRouter } from "next/navigation"
-import { LayoutGrid, List, Package, Plus, X } from "lucide-react"
-import { Button } from "@/shared/components/ui/button"
+import { LayoutGrid, List, Package, Plus } from "lucide-react"
 import { formatearDinero } from "@/shared/utils/dinero"
 import { usePanel } from "@/modules/panel/hooks/use-panel"
 import { PERMISO } from "@/shared/constants/permisos"
@@ -40,6 +39,9 @@ export function ProductosView() {
   const [textoAplicado, setTextoAplicado] = React.useState("")
   const [estado, setEstado] = React.useState<string>(SIN_FILTRO)
   const [categoriaId, setCategoriaId] = React.useState<string>(SIN_FILTRO)
+  const [modalAbierto, setModalAbierto] = React.useState(false)
+  const [borradorEstado, setBorradorEstado] = React.useState<string>(SIN_FILTRO)
+  const [borradorCategoriaId, setBorradorCategoriaId] = React.useState<string>(SIN_FILTRO)
   const [categorias, setCategorias] = React.useState<CategoriaDto[]>([])
   const [datos, setDatos] = React.useState<Paginado<ProductoListaDto> | null>(null)
   const [error, setError] = React.useState<ErrorApi | null>(null)
@@ -53,15 +55,6 @@ export function ProductosView() {
       cancelado = true
     }
   }, [])
-
-  // La búsqueda espera a que termines de escribir
-  React.useEffect(() => {
-    const t = setTimeout(() => {
-      setPagina(0)
-      setTextoAplicado(texto)
-    }, 350)
-    return () => clearTimeout(t)
-  }, [texto])
 
   const filtros: FiltrosProductos = {
     texto: textoAplicado.trim() || undefined,
@@ -85,13 +78,21 @@ export function ProductosView() {
   }, [pagina, filtrosClave])
 
   const lista = datos?.datos ?? []
-  const hayFiltros = texto.trim() !== "" || estado !== SIN_FILTRO || categoriaId !== SIN_FILTRO
+  const cantidadFiltros = (estado !== SIN_FILTRO ? 1 : 0) + (categoriaId !== SIN_FILTRO ? 1 : 0)
+  const hayFiltros = texto.trim() !== "" || textoAplicado.trim() !== "" || cantidadFiltros > 0
   const limpiar = () => {
     setTexto("")
     setTextoAplicado("")
     setEstado(SIN_FILTRO)
     setCategoriaId(SIN_FILTRO)
     setPagina(0)
+  }
+  const abrirModal = (abierto: boolean) => {
+    if (abierto) {
+      setBorradorEstado(estado)
+      setBorradorCategoriaId(categoriaId)
+    }
+    setModalAbierto(abierto)
   }
   const estadoPublicacion = (publicado: boolean) =>
     publicado ? <Badge variant="estado" tono="marca">Activo en tienda</Badge> : <Badge variant="estado" tono="contorno">Borrador</Badge>
@@ -105,56 +106,82 @@ export function ProductosView() {
         titulo="Productos"
         descripcion={datos ? `${datos.total} ${datos.total === 1 ? "producto" : "productos"}. Los nuevos empiezan como borrador.` : "Lo que vendes en tu tienda. Los nuevos empiezan como borrador."}
         acciones={
-          puedeEscribir && (
-            <Link href="/panel/productos/nuevo" className={buttonVariants({ variant: "default" })}>
-              <Plus aria-hidden="true" />
-              Agregar producto
-            </Link>
-          )
+          <div className="flex flex-wrap items-center gap-2">
+            <ControlSegmentado
+              aria-label="Vista"
+              valor={vista}
+              onCambiar={setVista}
+              opciones={[{ valor: "cuadricula", etiqueta: <LayoutGrid className="size-4" aria-label="Cuadrícula" /> }, { valor: "lista", etiqueta: <List className="size-4" aria-label="Lista" /> }]}
+            />
+            {puedeEscribir && (
+              <Link href="/panel/productos/nuevo" className={buttonVariants({ variant: "default" })}>
+                <Plus aria-hidden="true" />
+                Agregar producto
+              </Link>
+            )}
+          </div>
         }
       />
 
-      <Card>
-        <CardContent className="space-y-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <ControlSegmentado
-              aria-label="Estado del producto"
-              valor={estado}
-              onCambiar={(v) => { setPagina(0); setEstado(v) }}
-              opciones={[{ valor: SIN_FILTRO, etiqueta: "Todos" }, { valor: "publicados", etiqueta: "Publicados" }, { valor: "borradores", etiqueta: "Borradores" }]}
+      <BarraFiltrosBusqueda
+        variante="tarjeta"
+        valorTexto={texto}
+        alCambiarTexto={setTexto}
+        placeholder="Buscar por título"
+        alBuscar={() => {
+          setPagina(0)
+          setTextoAplicado(texto.trim())
+        }}
+        alLimpiar={limpiar}
+        puedeLimpiar={hayFiltros}
+        cantidadFiltrosActivos={cantidadFiltros}
+        modalAbierto={modalAbierto}
+        alCambiarModal={abrirModal}
+        tituloModal="Filtrar productos"
+        descripcionModal="Filtra el catálogo por estado de publicación o categoría."
+        alAplicarModal={() => {
+          setModalAbierto(false)
+          setPagina(0)
+          setTextoAplicado(texto.trim())
+          setEstado(borradorEstado)
+          setCategoriaId(borradorCategoriaId)
+        }}
+        alLimpiarModal={() => {
+          setBorradorEstado(SIN_FILTRO)
+          setBorradorCategoriaId(SIN_FILTRO)
+          setModalAbierto(false)
+          setPagina(0)
+          setEstado(SIN_FILTRO)
+          setCategoriaId(SIN_FILTRO)
+          setTextoAplicado(texto.trim())
+        }}
+      >
+        <SeccionFiltroModal titulo="Estado del producto">
+          <PillsFiltro
+            ariaLabel="Estado del producto"
+            valor={borradorEstado}
+            alCambiar={setBorradorEstado}
+            opciones={[
+              { valor: SIN_FILTRO, etiqueta: "Todos" },
+              { valor: "publicados", etiqueta: "Publicados" },
+              { valor: "borradores", etiqueta: "Borradores" },
+            ]}
+          />
+        </SeccionFiltroModal>
+        {categorias.length > 0 && (
+          <SeccionFiltroModal titulo="Categoría">
+            <PillsFiltro
+              ariaLabel="Categoría"
+              valor={borradorCategoriaId}
+              alCambiar={setBorradorCategoriaId}
+              opciones={[
+                { valor: SIN_FILTRO, etiqueta: "Todas las categorías" },
+                ...categorias.map((c) => ({ valor: c.id, etiqueta: c.nombre })),
+              ]}
             />
-            <div className="flex flex-1 flex-wrap items-center gap-2 lg:max-w-2xl lg:justify-end">
-              <div className="min-w-[200px] flex-1">
-                <SearchInput value={texto} onValueChange={setTexto} placeholder="Buscar por título" />
-              </div>
-              <label className="sr-only" htmlFor="filtro-categoria">Categoría</label>
-              <select
-                id="filtro-categoria"
-                value={categoriaId}
-                onChange={(e) => { setPagina(0); setCategoriaId(e.target.value) }}
-                className="h-11 w-full cursor-pointer rounded-xl border-[1.8px] border-input bg-secondary px-3 text-[13px] font-medium text-foreground outline-none hover:border-border-hover focus-visible:border-primary focus-visible:ring-[3.5px] focus-visible:ring-primary/18 sm:w-48"
-              >
-                <option value={SIN_FILTRO}>Todas las categorías</option>
-                {categorias.map((c) => (
-                  <option key={c.id} value={c.id}>{c.nombre}</option>
-                ))}
-              </select>
-              <ControlSegmentado
-                aria-label="Vista"
-                valor={vista}
-                onCambiar={setVista}
-                opciones={[{ valor: "cuadricula", etiqueta: <LayoutGrid className="size-4" aria-label="Cuadrícula" /> }, { valor: "lista", etiqueta: <List className="size-4" aria-label="Lista" /> }]}
-              />
-            </div>
-          </div>
-          {hayFiltros && (
-            <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-3">
-              <p className="text-[12.5px] text-muted-foreground">Estás viendo una lista filtrada.</p>
-              <Button variant="ghost" size="sm" onClick={limpiar} leftIcon={<X aria-hidden="true" />}>Limpiar filtros</Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+          </SeccionFiltroModal>
+        )}
+      </BarraFiltrosBusqueda>
 
       {error && (
         <Alert variant="destructive">

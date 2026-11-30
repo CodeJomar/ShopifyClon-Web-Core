@@ -18,7 +18,8 @@ import {
 import { FormPanel } from "@/shared/components/composed/form-panel"
 import { EstadoVacio } from "@/shared/components/composed/estado-vacio"
 import { BarraPaginacion } from "@/shared/components/composed/barra-paginacion"
-import { FiltroSelect, type OpcionFiltro } from "@/shared/components/composed/filtro-select"
+import { BarraFiltrosBusqueda, PillsFiltro, SeccionFiltroModal, type OpcionPillFiltro } from "@/shared/components/composed/barra-filtros-busqueda"
+import { EncabezadoPagina } from "@/shared/components/composed/encabezado-pagina"
 import { formatearFecha } from "@/shared/utils/fechas"
 import type { SuscripcionPlataformaDto, ConsultaPaginadaDto } from "@/dtos/plataforma"
 import type { ErrorApi } from "@/lib/api/error-api"
@@ -28,13 +29,13 @@ import {
   SuspenderTiendaForm,
 } from "../components/suspender-tienda-form"
 
-const FILTRO_ESTADOS: OpcionFiltro[] = [
-  { value: "TODOS", label: "Todos los estados" },
-  { value: "ACTIVA", label: "Activa" },
-  { value: "PRUEBA", label: "En prueba" },
-  { value: "SUSPENDIDA", label: "Suspendida" },
-  { value: "VENCIDA", label: "Vencida" },
-  { value: "CANCELADA", label: "Cancelada" },
+const FILTRO_ESTADOS: OpcionPillFiltro[] = [
+  { valor: "TODOS", etiqueta: "Todos los estados" },
+  { valor: "ACTIVA", etiqueta: "Activa" },
+  { valor: "PRUEBA", etiqueta: "En prueba" },
+  { valor: "SUSPENDIDA", etiqueta: "Suspendida" },
+  { valor: "VENCIDA", etiqueta: "Vencida" },
+  { valor: "CANCELADA", etiqueta: "Cancelada" },
 ]
 
 function renderEstadoBadge(estado: string) {
@@ -81,6 +82,10 @@ function renderEstadoBadge(estado: string) {
 export function SuscripcionesView() {
   const [pagina, setPagina] = React.useState(0)
   const [estadoFiltro, setEstadoFiltro] = React.useState("TODOS")
+  const [texto, setTexto] = React.useState("")
+  const [filtroTexto, setFiltroTexto] = React.useState("")
+  const [modalAbierto, setModalAbierto] = React.useState(false)
+  const [borradorEstado, setBorradorEstado] = React.useState("TODOS")
   const [datos, setDatos] = React.useState<ConsultaPaginadaDto<SuscripcionPlataformaDto> | null>(null)
   const [cargando, setCargando] = React.useState(true)
   const [error, setError] = React.useState<ErrorApi | null>(null)
@@ -131,28 +136,69 @@ export function SuscripcionesView() {
     setPagina(0)
   }
 
-  const items = datos?.datos ?? []
+  const abrirModal = (abierto: boolean) => {
+    if (abierto) setBorradorEstado(estadoFiltro)
+    setModalAbierto(abierto)
+  }
+
+  const limpiarTodo = () => {
+    setTexto("")
+    setFiltroTexto("")
+    manejarCambioFiltro("TODOS")
+  }
+
+  const items = React.useMemo(() => {
+    const lista = datos?.datos ?? []
+    const termino = filtroTexto.toLowerCase()
+    if (!termino) return lista
+    return lista.filter((item) =>
+      `${item.subdominio} ${item.codigo_plan} ${item.estado}`.toLowerCase().includes(termino),
+    )
+  }, [datos, filtroTexto])
+
+  const cantidadFiltros = estadoFiltro !== "TODOS" ? 1 : 0
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-[18px] font-extrabold tracking-tight text-foreground">
-            Suscripciones de tiendas
-          </h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Monitorea el estado de suscripción de todas las tiendas de la plataforma y gestiona suspensiones.
-          </p>
-        </div>
-        <div className="w-full sm:w-64">
-          <FiltroSelect
-            label="Filtrar por estado"
-            value={estadoFiltro}
-            onValueChange={manejarCambioFiltro}
+    <div className="space-y-5">
+      <EncabezadoPagina
+        titulo="Suscripciones de tiendas"
+        descripcion="Monitorea el estado de suscripción de todas las tiendas de la plataforma y gestiona suspensiones."
+      />
+
+      <BarraFiltrosBusqueda
+        variante="tarjeta"
+        valorTexto={texto}
+        alCambiarTexto={setTexto}
+        placeholder="Buscar tienda, subdominio o plan"
+        alBuscar={() => setFiltroTexto(texto.trim())}
+        alLimpiar={limpiarTodo}
+        puedeLimpiar={Boolean(texto.trim() || filtroTexto || cantidadFiltros > 0)}
+        cantidadFiltrosActivos={cantidadFiltros}
+        modalAbierto={modalAbierto}
+        alCambiarModal={abrirModal}
+        tituloModal="Filtrar suscripciones"
+        descripcionModal="Filtra las suscripciones por su estado vigente."
+        alAplicarModal={() => {
+          setModalAbierto(false)
+          setFiltroTexto(texto.trim())
+          manejarCambioFiltro(borradorEstado)
+        }}
+        alLimpiarModal={() => {
+          setBorradorEstado("TODOS")
+          setModalAbierto(false)
+          setFiltroTexto(texto.trim())
+          manejarCambioFiltro("TODOS")
+        }}
+      >
+        <SeccionFiltroModal titulo="Estado de suscripción">
+          <PillsFiltro
+            ariaLabel="Estado de suscripción"
             opciones={FILTRO_ESTADOS}
+            valor={borradorEstado}
+            alCambiar={setBorradorEstado}
           />
-        </div>
-      </div>
+        </SeccionFiltroModal>
+      </BarraFiltrosBusqueda>
 
       {error && (
         <Alert variant="destructive">
@@ -173,8 +219,8 @@ export function SuscripcionesView() {
             <EstadoVacio
               titulo="No se encontraron suscripciones"
               descripcion={
-                estadoFiltro !== "TODOS"
-                  ? "No hay tiendas en el estado seleccionado. Intenta cambiar el filtro."
+                filtroTexto || estadoFiltro !== "TODOS"
+                  ? "No hay suscripciones que coincidan con el filtro. Intenta cambiar la búsqueda o los filtros."
                   : "Aún no hay tiendas con suscripción registrada en la plataforma."
               }
             />

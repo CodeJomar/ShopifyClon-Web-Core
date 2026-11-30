@@ -84,6 +84,8 @@ const etiquetaPermiso = (permisos: PermisoDto[] | null, codigo: string) => permi
 export function AdministradoresAdminView() {
   const { permisos, roles, admins, error, recargar } = useAdministracion()
   const [vista, setVista] = React.useState<"administradores" | "roles">("administradores")
+  const [altaAbierta, setAltaAbierta] = React.useState(false)
+  const [rolNuevoAbierto, setRolNuevoAbierto] = React.useState(false)
   const cargando = !error && (!permisos || !roles || !admins)
 
   return (
@@ -91,6 +93,19 @@ export function AdministradoresAdminView() {
       <EncabezadoPagina
         titulo="Administradores"
         descripcion="Quién administra la plataforma y qué puede hacer cada rol. Los propietarios de tiendas no ven estos permisos."
+        acciones={
+          !cargando && !error ? (
+            vista === "administradores" ? (
+              <Button onClick={() => setAltaAbierta(true)} leftIcon={<Plus aria-hidden="true" />}>
+                Nuevo administrador
+              </Button>
+            ) : (
+              <Button onClick={() => setRolNuevoAbierto(true)} leftIcon={<Plus aria-hidden="true" />}>
+                Nuevo rol
+              </Button>
+            )
+          ) : undefined
+        }
       />
       <ControlSegmentado
         aria-label="Vista"
@@ -110,18 +125,44 @@ export function AdministradoresAdminView() {
           ))}
         </div>
       ) : vista === "administradores" ? (
-        <ListaAdministradores permisos={permisos!} roles={roles!} admins={admins!} recargar={recargar} />
+        <ListaAdministradores
+          roles={roles!}
+          admins={admins!}
+          permisos={permisos!}
+          altaAbierta={altaAbierta}
+          alCerrarAlta={() => setAltaAbierta(false)}
+          recargar={recargar}
+        />
       ) : (
-        <ListaRoles permisos={permisos!} roles={roles!} recargar={recargar} />
+        <ListaRoles
+          permisos={permisos!}
+          roles={roles!}
+          crearAbierto={rolNuevoAbierto}
+          alCerrarCrear={() => setRolNuevoAbierto(false)}
+          recargar={recargar}
+        />
       )}
     </div>
   )
 }
 
 /* ---------- Administradores ---------- */
-function ListaAdministradores({ permisos, roles, admins, recargar }: { permisos: PermisoDto[]; roles: RolDto[]; admins: AdministradorDto[]; recargar: () => void }) {
+function ListaAdministradores({
+  permisos,
+  roles,
+  admins,
+  altaAbierta,
+  alCerrarAlta,
+  recargar,
+}: {
+  permisos: PermisoDto[]
+  roles: RolDto[]
+  admins: AdministradorDto[]
+  altaAbierta: boolean
+  alCerrarAlta: () => void
+  recargar: () => void
+}) {
   const confirmar = useConfirm()
-  const [alta, setAlta] = React.useState(false)
   const [editando, setEditando] = React.useState<AdministradorDto | null>(null)
   // Nadie modifica su propia cuenta de administrador (la API responde ADM-003): en la propia tarjeta no se ofrecen acciones.
   const [miId, setMiId] = React.useState<string | null>(null)
@@ -147,9 +188,6 @@ function ListaAdministradores({ permisos, roles, admins, recargar }: { permisos:
 
   return (
     <>
-      <div data-tour="acciones" className="flex justify-end">
-        <Button onClick={() => setAlta(true)} leftIcon={<Plus aria-hidden="true" />}>Nuevo administrador</Button>
-      </div>
       <ul className="grid gap-4 md:grid-cols-2">
         {admins.map((a) => (
           <li key={a.usuario_id}>
@@ -180,7 +218,7 @@ function ListaAdministradores({ permisos, roles, admins, recargar }: { permisos:
           </li>
         ))}
       </ul>
-      <PanelAlta abierto={alta} roles={roles} alCerrar={() => setAlta(false)} alGuardar={() => { setAlta(false); recargar() }} />
+      <PanelAlta abierto={altaAbierta} roles={roles} alCerrar={alCerrarAlta} alGuardar={() => { alCerrarAlta(); recargar() }} />
       <PanelCambiarRol administrador={editando} roles={roles} alCerrar={() => setEditando(null)} alGuardar={() => { setEditando(null); recargar() }} />
     </>
   )
@@ -390,10 +428,22 @@ function PanelCambiarRol({ administrador, roles, alCerrar, alGuardar }: { admini
 }
 
 /* ---------- Roles ---------- */
-function ListaRoles({ permisos, roles, recargar }: { permisos: PermisoDto[]; roles: RolDto[]; recargar: () => void }) {
+function ListaRoles({
+  permisos,
+  roles,
+  crearAbierto,
+  alCerrarCrear,
+  recargar,
+}: {
+  permisos: PermisoDto[]
+  roles: RolDto[]
+  crearAbierto: boolean
+  alCerrarCrear: () => void
+  recargar: () => void
+}) {
   const confirmar = useConfirm()
   const { permisosPlataforma } = usePanel()
-  const [panel, setPanel] = React.useState<{ abierto: boolean; editando?: RolDto }>({ abierto: false })
+  const [editando, setPanelEditando] = React.useState<RolDto | undefined>(undefined)
 
   const eliminar = async (r: RolDto) => {
     const ok = await confirmar({ variant: "destructive", title: `¿Eliminar el rol «${r.nombre}»?`, description: "Un rol con administradores no se puede eliminar.", confirmText: "Sí, eliminar" })
@@ -406,9 +456,6 @@ function ListaRoles({ permisos, roles, recargar }: { permisos: PermisoDto[]; rol
 
   return (
     <>
-      <div className="flex justify-end">
-        <Button onClick={() => setPanel({ abierto: true })} leftIcon={<Plus aria-hidden="true" />}>Nuevo rol</Button>
-      </div>
       {roles.length === 0 ? (
         <Card><CardContent><EstadoVacio icono={UserCog} titulo="Aún no hay roles" descripcion="Crea un rol y elige sus permisos." /></CardContent></Card>
       ) : (
@@ -432,7 +479,7 @@ function ListaRoles({ permisos, roles, recargar }: { permisos: PermisoDto[]; rol
                   <p className="text-[12.5px] font-medium text-muted-foreground">{r.administradores} {r.administradores === 1 ? "administrador" : "administradores"}</p>
                   {!r.es_sistema && (
                     <div className="flex gap-2">
-                      <Button size="sm" variant="soft" onClick={() => setPanel({ abierto: true, editando: r })} leftIcon={<Pencil aria-hidden="true" />}>Editar</Button>
+                      <Button size="sm" variant="soft" onClick={() => setPanelEditando(r)} leftIcon={<Pencil aria-hidden="true" />}>Editar</Button>
                       <Button size="sm" variant="danger-outline" onClick={() => eliminar(r)} leftIcon={<Trash2 aria-hidden="true" />}>Eliminar</Button>
                     </div>
                   )}
@@ -443,11 +490,18 @@ function ListaRoles({ permisos, roles, recargar }: { permisos: PermisoDto[]; rol
         </ul>
       )}
       <PanelRol
-        abierto={panel.abierto}
-        editando={panel.editando}
+        abierto={crearAbierto || Boolean(editando)}
+        editando={editando}
         permisos={permisos.filter((p) => permisosPlataforma.includes(p.codigo))}
-        alCerrar={() => setPanel({ abierto: false })}
-        alGuardar={() => { setPanel({ abierto: false }); recargar() }}
+        alCerrar={() => {
+          alCerrarCrear()
+          setPanelEditando(undefined)
+        }}
+        alGuardar={() => {
+          alCerrarCrear()
+          setPanelEditando(undefined)
+          recargar()
+        }}
       />
     </>
   )

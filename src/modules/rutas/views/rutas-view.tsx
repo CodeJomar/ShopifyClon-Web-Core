@@ -10,8 +10,8 @@ import { Card, CardContent } from "@/shared/components/ui/card"
 import { Skeleton } from "@/shared/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/components/ui/table"
 import { toast } from "@/shared/components/ui/toast"
+import { BarraFiltrosBusqueda, PillsFiltro, SeccionFiltroModal } from "@/shared/components/composed/barra-filtros-busqueda"
 import { BarraPaginacion } from "@/shared/components/composed/barra-paginacion"
-import { ControlSegmentado } from "@/shared/components/composed/control-segmentado"
 import { EncabezadoPagina } from "@/shared/components/composed/encabezado-pagina"
 import { EstadoVacio } from "@/shared/components/composed/estado-vacio"
 import { useConfirm } from "@/shared/providers/confirm-provider"
@@ -33,6 +33,10 @@ const ESTADOS = [
 export function RutasView() {
   const confirmar = useConfirm()
   const [estado, setEstado] = React.useState(TODAS)
+  const [texto, setTexto] = React.useState("")
+  const [filtroTexto, setFiltroTexto] = React.useState("")
+  const [modalAbierto, setModalAbierto] = React.useState(false)
+  const [borradorEstado, setBorradorEstado] = React.useState(TODAS)
   const [pagina, setPagina] = React.useState(0)
   const [datos, setDatos] = React.useState<Paginado<RutaLista> | null>(null)
   const [error, setError] = React.useState<ErrorApi | null>(null)
@@ -55,8 +59,28 @@ export function RutasView() {
     }
   }, [pagina, estado, version])
 
-  const lista = datos?.datos ?? []
+  const lista = React.useMemo(() => {
+    const base = datos?.datos ?? []
+    const termino = filtroTexto.toLowerCase()
+    if (!termino) return base
+    return base.filter((r) =>
+      `${r.codigo} ${r.chofer} ${r.placa} ${r.fecha}`.toLowerCase().includes(termino),
+    )
+  }, [datos, filtroTexto])
   const cargando = !datos && !error
+  const cantidadFiltros = estado ? 1 : 0
+
+  const abrirModal = (abierto: boolean) => {
+    if (abierto) setBorradorEstado(estado)
+    setModalAbierto(abierto)
+  }
+
+  const limpiarTodo = () => {
+    setTexto("")
+    setFiltroTexto("")
+    setEstado(TODAS)
+    setPagina(0)
+  }
 
   const cambiarEstado = async (ruta: RutaLista, accion: "iniciar" | "finalizar") => {
     const iniciar = accion === "iniciar"
@@ -116,19 +140,42 @@ export function RutasView() {
         </Alert>
       )}
 
-      <Card>
-        <CardContent>
-          <ControlSegmentado
-            aria-label="Estado de la ruta"
+      <BarraFiltrosBusqueda
+        variante="tarjeta"
+        valorTexto={texto}
+        alCambiarTexto={setTexto}
+        placeholder="Buscar por código, chofer o placa"
+        alBuscar={() => setFiltroTexto(texto.trim())}
+        alLimpiar={limpiarTodo}
+        puedeLimpiar={Boolean(texto.trim() || filtroTexto || cantidadFiltros > 0)}
+        cantidadFiltrosActivos={cantidadFiltros}
+        modalAbierto={modalAbierto}
+        alCambiarModal={abrirModal}
+        tituloModal="Filtrar rutas"
+        descripcionModal="Filtra las rutas de reparto según su estado."
+        alAplicarModal={() => {
+          setModalAbierto(false)
+          setFiltroTexto(texto.trim())
+          setEstado(borradorEstado)
+          setPagina(0)
+        }}
+        alLimpiarModal={() => {
+          setBorradorEstado(TODAS)
+          setModalAbierto(false)
+          setFiltroTexto(texto.trim())
+          setEstado(TODAS)
+          setPagina(0)
+        }}
+      >
+        <SeccionFiltroModal titulo="Estado de la ruta">
+          <PillsFiltro
+            ariaLabel="Estado de la ruta"
             opciones={ESTADOS}
-            valor={estado}
-            onCambiar={(v) => {
-              setEstado(v)
-              setPagina(0)
-            }}
+            valor={borradorEstado}
+            alCambiar={setBorradorEstado}
           />
-        </CardContent>
-      </Card>
+        </SeccionFiltroModal>
+      </BarraFiltrosBusqueda>
 
       {cargando && (
         <div className="space-y-2" aria-busy="true" aria-label="Cargando rutas">
@@ -143,8 +190,8 @@ export function RutasView() {
           <CardContent>
             <EstadoVacio
               icono={Route}
-              titulo={estado ? "No hay rutas en este estado" : "Aún no tienes rutas"}
-              descripcion={estado ? "Prueba con otro estado." : "Crea una ruta con los envíos que saldrán hoy y asígnala a un chofer."}
+              titulo={estado || filtroTexto ? "No hay rutas con ese filtro" : "Aún no tienes rutas"}
+              descripcion={estado || filtroTexto ? "Prueba con otro estado o búsqueda." : "Crea una ruta con los envíos que saldrán hoy y asígnala a un chofer."}
             />
           </CardContent>
         </Card>

@@ -195,7 +195,7 @@ export default async function CatalogoVitrinaPage({ params, searchParams }: Cata
   return (
     <div className="flex flex-col gap-6">
       {/* Encabezado del catálogo */}
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1 pb-2">
         <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
           Catálogo de productos
         </h1>

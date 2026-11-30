@@ -16,6 +16,7 @@ import {
 } from "@/shared/components/ui/table"
 import { EstadoVacio } from "@/shared/components/composed/estado-vacio"
 import { BarraPaginacion } from "@/shared/components/composed/barra-paginacion"
+import { EncabezadoPagina } from "@/shared/components/composed/encabezado-pagina"
 import { formatearDinero } from "@/shared/utils/dinero"
 import type { ComisionTiendaDto, ConsultaPaginadaDto } from "@/dtos/plataforma"
 import type { ErrorApi } from "@/lib/api/error-api"
@@ -48,14 +49,10 @@ export function ComisionesView() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-[18px] font-extrabold tracking-tight text-foreground">
-          Métricas de comisiones por tienda
-        </h1>
-        <p className="mt-1 text-[13px] text-muted-foreground">
-          Resumen histórico de volumen de ventas facturadas y comisiones generadas para la plataforma.
-        </p>
-      </div>
+      <EncabezadoPagina
+        titulo="Métricas de comisiones por tienda"
+        descripcion="Resumen histórico de volumen de ventas facturadas y comisiones generadas para la plataforma."
+      />
 
       {error && (
         <Alert variant="destructive">

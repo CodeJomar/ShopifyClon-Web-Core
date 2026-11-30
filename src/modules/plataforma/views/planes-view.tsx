@@ -16,6 +16,7 @@ import {
 } from "@/shared/components/ui/table"
 import { FormPanel } from "@/shared/components/composed/form-panel"
 import { EstadoVacio } from "@/shared/components/composed/estado-vacio"
+import { EncabezadoPagina } from "@/shared/components/composed/encabezado-pagina"
 import { formatearDinero } from "@/shared/utils/dinero"
 import type { PlanPlataformaDto } from "@/dtos/plataforma"
 import type { ErrorApi } from "@/lib/api/error-api"
@@ -68,20 +69,15 @@ export function PlanesView() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-[18px] font-extrabold tracking-tight text-foreground">
-            Planes de suscripción
-          </h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Administra los planes de suscripción de la plataforma, comisiones y límites para los comerciantes.
-          </p>
-        </div>
-        <Button onClick={() => setPanelEditar({ abierto: true, plan: null })}>
-          <Plus className="size-4" aria-hidden="true" />
-          <span>Crear plan</span>
-        </Button>
-      </div>
+      <EncabezadoPagina
+        titulo="Planes de suscripción"
+        descripcion="Administra los planes de suscripción de la plataforma, comisiones y límites para los comerciantes."
+        acciones={
+          <Button onClick={() => setPanelEditar({ abierto: true, plan: null })} leftIcon={<Plus className="size-4" aria-hidden="true" />}>
+            Crear plan
+          </Button>
+        }
+      />
 
       {error && (
         <Alert variant="destructive">
