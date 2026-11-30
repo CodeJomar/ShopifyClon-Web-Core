@@ -6,9 +6,5 @@ export const metadata = {
 }
 
 export default function DireccionesPage() {
-  return (
-    <div className="max-w-3xl">
-      <DireccionesView />
-    </div>
-  )
+  return <DireccionesView />
 }
