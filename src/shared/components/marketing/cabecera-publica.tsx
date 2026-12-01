@@ -1,5 +1,6 @@
 "use client"
 
+import { AvisoCampana } from "./banner-campana"
 import { MarcaOtemu } from "./marca-otemu"
 import * as React from "react"
 import Link from "next/link"
@@ -62,6 +63,7 @@ export function CabeceraPublica() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
+          <AvisoCampana />
           <Link
             href="/carrito"
             aria-label={listo && cantidadTotal > 0 ? `Mi carrito, ${cantidadTotal} ${cantidadTotal === 1 ? "producto" : "productos"}` : "Mi carrito"}

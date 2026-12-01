@@ -5,7 +5,12 @@ import { cn } from "@/shared/utils/cn"
 import type { TiendaMercado } from "@/dtos/mercado"
 
 /** Avatar de la tienda: inicial sobre el degradado de su matiz (mientras no haya logo). */
-export function AvatarTienda({ tienda, className }: { tienda: Pick<TiendaMercado, "nombre"> & { subdominio?: string; tono?: number }; className?: string }) {
+export function AvatarTienda({ tienda, className }: { tienda: Pick<TiendaMercado, "nombre"> & { subdominio?: string; tono?: number; logo_url?: string | null }; className?: string }) {
+  // Con logo, la foto que subió el propietario; sin él, la inicial sobre un color propio de la tienda.
+  if (tienda.logo_url) {
+    // eslint-disable-next-line @next/next/no-img-element -- el logo puede venir de la API o de cualquier dirección https
+    return <img src={tienda.logo_url} alt="" aria-hidden="true" width={96} height={96} loading="lazy" className={cn("size-12 shrink-0 rounded-2xl bg-card object-cover", className)} />
+  }
   return (
     <span
       aria-hidden="true"
