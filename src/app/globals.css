@@ -497,3 +497,21 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 .apariencia-tienda .otemu-shop-kicker {
   color: var(--brand-text);
 }
+
+/* Dentro de la página de una tienda en el mercado, las tarjetas de vidrio (hechas para fondo oscuro) siguen la paleta y el modo de la tienda. */
+.apariencia-tienda .vidrio,
+.apariencia-tienda .vidrio:hover {
+  background-color: color-mix(in srgb, var(--card) 94%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 10px 30px -18px rgb(0 0 0 / 0.35);
+  color: var(--foreground);
+}
+.zona-vidrio .apariencia-tienda [data-slot="card"] {
+  background-color: var(--card) !important;
+  border-color: color-mix(in srgb, var(--primary) 40%, transparent) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

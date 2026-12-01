@@ -1,3 +1,4 @@
+import type { AparienciaTienda } from "@/modules/apariencia/catalogo"
 // Contrato del mercado público (B1 del backend, `GET /mercado/...`, snake_case). Son los nombres reales que entrega la API.
 import type { PlanDto } from "@/dtos/tienda"
 
@@ -17,6 +18,8 @@ export interface TiendaMercado {
   cantidad_productos: number
   /** Solo en el detalle de la tienda. */
   categorias?: CategoriaMercado[]
+  /** Solo en el detalle de la tienda: la apariencia que eligió su propietario. */
+  apariencia?: Partial<AparienciaTienda>
 }
 
 export interface ProductoMercado {

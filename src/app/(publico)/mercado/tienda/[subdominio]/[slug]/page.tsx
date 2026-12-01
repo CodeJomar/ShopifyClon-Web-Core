@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { EnvoltorioApariencia } from "@/modules/apariencia/envoltorio-apariencia"
 import { ProductoInteractivo } from "@/modules/mercado/components/producto-interactivo"
 import { TarjetaProducto } from "@/modules/mercado/components/tarjeta-producto"
 import { listarProductos, obtenerProducto, obtenerTienda } from "@/modules/mercado/datos"
@@ -41,11 +42,12 @@ export default async function DetalleProducto({ params }: Props) {
     imagen_url: imagen?.url_imagen,
     es_digital: esDigital,
     hay_stock: variantes.some((v) => v.disponible),
-    tienda: { nombre: tienda.nombre, subdominio: tienda.subdominio, logo_url: tienda.logo_url },
+    tienda: { nombre: tienda.nombre, subdominio: tienda.subdominio, logo_url: tienda.apariencia?.logo_url ?? tienda.logo_url },
   }
   const producto = { ...productoBase, tienda: productoBase.tienda }
 
   return (
+    <EnvoltorioApariencia apariencia={tienda.apariencia}>
     <div className={cn(claseContenedor, "py-8 sm:py-12")}>
       <nav aria-label="Ruta" className="mb-6 flex flex-wrap items-center gap-1.5 text-[13px] font-semibold text-muted-foreground">
         <Link href="/mercado" className="hover:text-foreground hover:underline">Mercado</Link>
@@ -80,5 +82,6 @@ export default async function DetalleProducto({ params }: Props) {
         </section>
       )}
     </div>
+    </EnvoltorioApariencia>
   )
 }

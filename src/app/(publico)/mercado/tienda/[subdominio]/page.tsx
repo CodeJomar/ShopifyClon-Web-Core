@@ -1,7 +1,6 @@
-import type { CSSProperties } from "react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { tonoDe } from "@/modules/mercado/tono"
+import { EnvoltorioApariencia } from "@/modules/apariencia/envoltorio-apariencia"
 import { AvatarTienda } from "@/modules/mercado/components/tarjeta-tienda"
 import { TarjetaProducto } from "@/modules/mercado/components/tarjeta-producto"
 import { listarProductos, obtenerTienda } from "@/modules/mercado/datos"
@@ -20,13 +19,12 @@ export default async function PaginaTienda({ params }: { params: Promise<{ subdo
   const { datos: productos } = await listarProductos({ tienda: subdominio, tamano: 24 })
 
   return (
-    <>
+    <EnvoltorioApariencia apariencia={tienda.apariencia}>
       <section
-        style={{ "--t": tonoDe(tienda.subdominio) } as CSSProperties}
-        className="border-b border-island-border bg-[linear-gradient(160deg,hsl(var(--t)_90%_94%),hsl(calc(var(--t)+40)_85%_90%))] dark:bg-[linear-gradient(160deg,hsl(var(--t)_40%_14%),hsl(calc(var(--t)+40)_45%_10%))]"
+        className="border-b border-island-border bg-[linear-gradient(160deg,color-mix(in_srgb,var(--primary)_16%,var(--card)),var(--card))]"
       >
         <div className={cn(claseContenedor, "flex flex-wrap items-center gap-5 py-10 sm:py-14")}>
-          <AvatarTienda tienda={tienda} className="size-20 rounded-3xl text-[32px]" />
+          <AvatarTienda tienda={{ ...tienda, logo_url: tienda.apariencia?.logo_url ?? tienda.logo_url }} className="size-20 rounded-3xl text-[32px]" />
           <div className="min-w-0 flex-1">
             <nav aria-label="Ruta" className="mb-1 text-[13px] font-semibold text-muted-foreground">
               <Link href="/mercado/tiendas" className="hover:text-foreground hover:underline">
@@ -51,6 +49,6 @@ export default async function PaginaTienda({ params }: { params: Promise<{ subdo
           ))}
         </ul>
       </div>
-    </>
+    </EnvoltorioApariencia>
   )
 }
