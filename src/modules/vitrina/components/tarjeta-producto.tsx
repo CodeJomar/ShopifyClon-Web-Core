@@ -5,15 +5,18 @@ import { Package } from "lucide-react"
 import type { ProductoResumenVitrina } from "@/dtos/vitrina"
 import { Badge } from "@/shared/components/ui/badge"
 import { Card, CardContent } from "@/shared/components/ui/card"
+import { cn } from "@/shared/utils/cn"
 import { formatearDinero } from "@/shared/utils/dinero"
 
 interface TarjetaProductoProps {
   producto: ProductoResumenVitrina
   subdominio: string
   moneda?: string
+  /** Producto destacado (primero del diseño «Revista»): la foto crece hasta llenar toda la tarjeta. */
+  destacado?: boolean
 }
 
-export function TarjetaProducto({ producto, subdominio, moneda = "PEN" }: TarjetaProductoProps) {
+export function TarjetaProducto({ producto, subdominio, moneda = "PEN", destacado = false }: TarjetaProductoProps) {
   const tieneComparacion =
     producto.precio_comparacion !== undefined &&
     producto.precio_comparacion !== null &&
@@ -27,10 +30,10 @@ export function TarjetaProducto({ producto, subdominio, moneda = "PEN" }: Tarjet
   return (
     <Link
       href={`/tienda/${subdominio}/productos/${producto.identificador_url}`}
-      className="otemu-product-card group block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl transition-transform hover:-translate-y-0.5"
+      className={cn("otemu-product-card group block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl transition-transform hover:-translate-y-0.5", destacado && "h-full")}
     >
-      <Card className="h-full overflow-hidden border-border transition-colors hover:border-brand-strong/40">
-        <div className="otemu-product-visual relative aspect-square w-full overflow-hidden bg-muted flex items-center justify-center">
+      <Card className={cn("h-full overflow-hidden border-border transition-colors hover:border-brand-strong/40", destacado && "flex flex-col")}>
+        <div className={cn("otemu-product-visual relative w-full overflow-hidden bg-muted flex items-center justify-center", destacado ? "min-h-64 flex-1" : "aspect-square")}>
           {producto.imagen_principal ? (
             <Image
               src={producto.imagen_principal}

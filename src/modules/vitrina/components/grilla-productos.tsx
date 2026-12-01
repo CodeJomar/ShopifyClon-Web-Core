@@ -17,7 +17,7 @@ export function GrillaProductos({ productos, subdominio, moneda, diseno }: { pro
       {productos.map((prod, i) => (
         // En «Revista» el primer producto ocupa más espacio.
         <div key={prod.identificador_url} className={cn(diseno === "REVISTA" && i === 0 && "col-span-2 sm:row-span-2 [&>a]:h-full")}>
-          <TarjetaProducto producto={prod} subdominio={subdominio} moneda={moneda} />
+          <TarjetaProducto producto={prod} subdominio={subdominio} moneda={moneda} destacado={diseno === "REVISTA" && i === 0} />
         </div>
       ))}
     </div>
