@@ -1,5 +1,6 @@
+import { VideoPromocional } from "@/modules/landing/video-promocional"
 import Link from "next/link"
-import { ArrowRight, Boxes, PackageCheck, Rocket, Store, Truck, Wallet } from "lucide-react"
+import { ArrowRight, Boxes, Rocket, Store, Truck, Wallet } from "lucide-react"
 import { claseBotonContorno, claseBotonMarca, claseContenedor } from "@/shared/components/marketing/estilos"
 import { HeroPortada } from "@/modules/landing/hero-portada"
 import { Aparece } from "@/modules/landing/aparece"
@@ -43,13 +44,7 @@ export default async function Portada() {
           Comprar a varias tiendas deja de ser un trámite
         </h2>
         <div className="mt-8 grid gap-4 lg:grid-cols-[1.35fr_1fr]">
-          <div className="rounded-3xl bg-primary p-8 text-sobre-marca sm:p-10">
-            <PackageCheck aria-hidden="true" className="size-9" strokeWidth={1.6} />
-            <h3 className="mt-5 max-w-md text-[24px] font-extrabold leading-snug tracking-tight sm:text-[28px]">Un carrito para todas las tiendas</h3>
-            <p className="mt-3 max-w-md text-[15px] font-semibold leading-relaxed">
-              Agrega café de una tienda, una chalina de otra y un cargador de una tercera. Ves el total de todo junto y confirmas una sola vez.
-            </p>
-          </div>
+          <VideoPromocional />
           <div className="grid gap-4">
             <div className="vidrio rounded-3xl p-7">
               <Wallet aria-hidden="true" className="size-7 text-brand-text" strokeWidth={1.7} />
