@@ -12,6 +12,7 @@ import {
   editarEnvioAction,
   registrarPagoManualAction,
   reembolsarOrdenAction,
+  reenviarComprobanteAction,
 } from "../actions/ordenes.actions"
 
 /** Resultado de un formulario: el error de la API (si lo hay) o `null` si salió bien. */
@@ -50,6 +51,29 @@ export function PagoManualForm({ formId, ordenId, onTerminar }: FormularioProps 
     <form id={formId} onSubmit={enviar} noValidate className="space-y-5">
       <AvisoError error={mensaje} titulo="Revisa el formulario" />
       <FloatingInput label="Referencia del pago (opcional)" value={referencia} onChange={(e) => setReferencia(e.target.value)} />
+    </form>
+  )
+}
+
+/** Reenvía el comprobante de pago por correo: al comprador o, si se escribe otra dirección, a esa. */
+export function ComprobanteForm({ formId, ordenId, correoComprador, onTerminar }: FormularioProps & { ordenId: string; correoComprador: string }) {
+  const [correo, setCorreo] = React.useState("")
+  const [mensaje, setMensaje] = React.useState<string | null>(null)
+  const enviar = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setMensaje(null)
+    const limpio = correo.trim()
+    if (limpio && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(limpio)) return setMensaje("Escribe un correo válido, por ejemplo nombre@dominio.com.")
+    const res = await reenviarComprobanteAction(ordenId, limpio || undefined)
+    onTerminar({ error: res.ok ? null : res.error })
+  }
+  return (
+    <form id={formId} onSubmit={enviar} noValidate className="space-y-5">
+      <AvisoError error={mensaje} titulo="Revisa el formulario" />
+      <p className="text-[13px] text-muted-foreground">
+        Se envía el correo «Pago confirmado» con el comprobante completo. Si no escribes otra dirección, va a <span className="break-all font-bold text-foreground">{correoComprador}</span>.
+      </p>
+      <FloatingInput label="Enviar a otro correo (opcional)" type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} />
     </form>
   )
 }

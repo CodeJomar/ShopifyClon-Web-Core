@@ -53,6 +53,16 @@ export const registrarPagoManualAction = (id: string, referencia?: string) =>
     peticionApi<PagoOrden>({ method: "POST", url: `/panel/ordenes/${id}/pagos/manual`, data: referencia ? { referencia } : {} }),
   )
 
+/** Reenvía el comprobante de una orden pagada (COM-001 si no está pagada). Sin `correo`, va al comprador; la API lo devuelve enmascarado. */
+export const reenviarComprobanteAction = (id: string, correo?: string) =>
+  resultado(
+    peticionApi<{ enviado: boolean; correo: string }>({
+      method: "POST",
+      url: `/panel/ordenes/${id}/comprobante/reenviar`,
+      data: correo ? { correo } : {},
+    }),
+  )
+
 export const cancelarOrdenAction = (id: string, datos: { motivo: string; detalle?: string; reponer_stock?: boolean }) =>
   resultado(peticionApi<void>({ method: "POST", url: `/panel/ordenes/${id}/cancelar`, data: datos }))
 

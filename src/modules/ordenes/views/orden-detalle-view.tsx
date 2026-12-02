@@ -30,12 +30,13 @@ import {
   ordenAction,
   pagosOrdenAction,
 } from "../actions/ordenes.actions"
-import { CancelarForm, EnvioForm, PagoManualForm, ReembolsoForm, type Resultado } from "../components/formularios-orden"
+import { CancelarForm, ComprobanteForm, EnvioForm, PagoManualForm, ReembolsoForm, type Resultado } from "../components/formularios-orden"
 import { ETIQUETA_ENVIO, ETIQUETA_ESTADO, ETIQUETA_PAGO, ETIQUETA_PREPARACION } from "../etiquetas"
 
-type Panel = "pago" | "crear-envio" | "editar-envio" | "cancelar" | "reembolso"
+type Panel = "pago" | "crear-envio" | "editar-envio" | "cancelar" | "reembolso" | "comprobante"
 
 const TITULO_PANEL: Record<Panel, string> = {
+  comprobante: "Reenviar comprobante",
   pago: "Registrar pago manual",
   "crear-envio": "Preparar envío",
   "editar-envio": "Editar envío",
@@ -115,7 +116,7 @@ export function OrdenDetalleView({ ordenId }: { ordenId: string }) {
     if (resultado.error) return setErrorPanel(resultado.error)
     setErrorPanel(null)
     setPanel(null)
-    toast.add({ type: "success", title: "Cambios guardados" })
+    toast.add({ type: "success", title: panel === "comprobante" ? "Comprobante enviado por correo" : "Cambios guardados" })
     await cargar()
   }
 
@@ -152,6 +153,7 @@ export function OrdenDetalleView({ ordenId }: { ordenId: string }) {
     devolver: puedeGestionar && envio?.estado === "EN_TRANSITO",
     cancelar: puedeCancelar && abierta && orden.estado_preparacion === "NO_PREPARADO",
     reembolsar: puedeReembolsar && pagada,
+    comprobante: puedeGestionar && pagada,
   }
 
   const despachar = async () => {
@@ -197,6 +199,7 @@ export function OrdenDetalleView({ ordenId }: { ordenId: string }) {
       {mostrar.entregar && <Button type="button" disabled={enCurso} onClick={entregar}>Marcar entregada</Button>}
       {mostrar.editarEnvio && <Button type="button" variant="neutral" disabled={enCurso} onClick={() => abrir("editar-envio")}>Editar envío</Button>}
       {mostrar.reembolsar && <Button type="button" variant="neutral" disabled={enCurso} onClick={() => abrir("reembolso")}>Reembolsar</Button>}
+      {mostrar.comprobante && <Button type="button" variant="neutral" disabled={enCurso} onClick={() => abrir("comprobante")}>Reenviar comprobante</Button>}
       {mostrar.devolver && <Button type="button" variant="danger-outline" disabled={enCurso} onClick={devolver}>Marcar devuelta</Button>}
       {mostrar.cancelar && <Button type="button" variant="danger-outline" disabled={enCurso} onClick={() => abrir("cancelar")}>Cancelar orden</Button>}
     </>
@@ -357,6 +360,7 @@ export function OrdenDetalleView({ ordenId }: { ordenId: string }) {
         {panel === "crear-envio" && <EnvioForm formId="form-crear-envio" ordenId={ordenId} envio={null} onTerminar={terminarPanel} />}
         {panel === "editar-envio" && <EnvioForm formId="form-editar-envio" ordenId={ordenId} envio={envio} onTerminar={terminarPanel} />}
         {panel === "cancelar" && <CancelarForm formId="form-cancelar" ordenId={ordenId} onTerminar={terminarPanel} />}
+        {panel === "comprobante" && <ComprobanteForm formId="form-comprobante" ordenId={ordenId} correoComprador={orden.correo_cliente} onTerminar={terminarPanel} />}
         {panel === "reembolso" && <ReembolsoForm formId="form-reembolso" ordenId={ordenId} onTerminar={terminarPanel} />}
       </FormPanel>
     </div>
